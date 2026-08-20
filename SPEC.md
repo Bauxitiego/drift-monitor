@@ -62,25 +62,29 @@ period, not a synthetic perturbation.
    periodic (retrain every N samples regardless of drift signal), drift-triggered (this
    pipeline). Same evaluation windows for all three, so the comparison is direct.
 
-## Gates
+## What has to be true before trusting each piece
 
-- **Gate 0** - the premise is real: a single fixed model evaluated chronologically over the
-  full stream shows genuine, measurable accuracy degradation over time. If it doesn't, there's
-  no drift to detect and the rest of the project has nothing to test against.
-- **Gate 1** - serving and logging layer works end to end: a request in, a logged prediction
-  out, nothing lost.
-- **Gate 2** - PSI/KS drift detector verified correct: near-zero on two draws from the same
-  distribution, clearly elevated on two different ones, checked directly rather than assumed.
-- **Gate 3** - ADWIN concept-drift detector verified correct: fires on a synthetic accuracy
+- The premise is real: a single fixed model evaluated chronologically over the full stream
+  shows genuine, measurable accuracy instability over time. If it doesn't, there's no drift
+  to detect and the rest of the project has nothing to test against. **Confirmed** - see
+  `notes/01-confirm-drift.md`.
+- Serving and logging works end to end: a request in, a logged prediction out, nothing
+  lost. **Confirmed** - see `notes/02-serving-layer.md`.
+- The PSI/KS drift detector is verified correct: near-zero on two draws from the same
+  distribution, clearly elevated on two different ones, checked directly rather than
+  assumed. **Confirmed**, including a real bug found and fixed on real data - see
+  `notes/03-data-drift-detector.md`.
+- The ADWIN concept-drift detector is verified correct: fires on a synthetic accuracy
   series with a real change point, stays quiet on a stable one.
-- **Gate 4** - retrain-and-promote pipeline runs end to end over the real stream, evaluation
-  gate actually blocks a worse retrained model at least once (or the gate isn't being tested).
-- **Gate 5** - the real result: static vs. periodic vs. drift-triggered, reported honestly
-  whichever way it goes, family/segment-level if a single pooled number would mislead.
+- The retrain-and-promote pipeline runs end to end over the real stream, and its
+  evaluation check actually blocks a worse retrained model at least once (or that check
+  isn't being tested, just assumed to work).
+- The real result: static vs. periodic vs. drift-triggered, reported honestly whichever
+  way it goes, family/segment-level if a single pooled number would mislead.
 
 ## What "done" looks like
 
 Repo public on GitHub, one blog post, honest report on whether drift-triggered retraining
 earned its complexity on this data. Same publication shape as the other projects: real data,
-stated novelty ceiling, gates, and the result reported straight regardless of which
-direction it points.
+stated novelty ceiling, and the result reported straight regardless of which direction it
+points.
