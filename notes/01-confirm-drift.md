@@ -1,36 +1,21 @@
-# Gate 0 — confirming real drift exists
+# Accuracy of a fixed model over time
 
-20 Aug 2026.
+20 August 2026
 
-Trained a logistic regression on the first 20% of ELEC2 in real chronological order (9,062
-rows), then evaluated the same, never-retrained model across the remaining 36,250 rows in
-2,000-row windows, in order.
+Before building the detectors, it was necessary to confirm that the data changes enough to affect a model. A logistic
+regression was trained with the first 20% of ELEC2 in chronological order (9,062 rows). The same model was then
+evaluated on the other 36,250 rows, in windows of 2,000 rows.
 
-## Result: real, substantial, non-monotonic instability
+## Results
 
-Accuracy across the 18 windows ranges from 0.5695 to 0.8280 (std 0.0748) - not a small
-wobble. But it isn't the clean "accuracy decays over time" pattern the premise check was
-built to look for. The actual shape: strong at the start (~0.78 in the first two windows),
-a sustained dip through the middle of the stream (windows 10,000-24,000, mostly in the
-0.57-0.71 range, roughly 14,000 samples), then a partial recovery toward the end
-(windows 26,000-34,000, back up to 0.76-0.83).
+The accuracy of the 18 windows is between 0.5695 and 0.8280, with a standard deviation of 0.0748. It does not decrease
+continuously. In the first two windows it is about 0.78. Between rows 10,000 and 24,000 it is lower, mostly between
+0.57 and 0.71. From row 26,000 to row 34,000 it increases again to values between 0.76 and 0.83.
 
-Comparing first-quarter-of-stream mean (0.7369) to last-quarter-of-stream mean (0.7858)
-actually shows *higher* accuracy at the end, which would look like a Gate 0 fail read
-naively - the model appears to "recover." That reading would be wrong. The real finding is
-regime-like drift, not directional decay: the market moved away from what the model
-learned for an extended stretch, then moved back toward something the original decision
-boundary handles reasonably again. A single first-half-vs-second-half number hides that
-shape completely, the same reason every other project here reports family/segment-level
-results instead of one pooled number.
+The mean accuracy is 0.7369 in the first quarter of the stream and 0.7858 in the last one. Comparing only these two
+values would suggest that there is no problem, because the decrease happens in the middle.
 
-## Why this is actually a stronger premise than clean decay would have been
-
-A drift-detection system that only watches for steady decline would look right on paper
-and still be the wrong tool here. The real test this project needs to pass is whether the
-pipeline notices the mid-stream dip *while it's happening* and reacts, not whether it
-notices a slow trend after the fact. Confirmed: there's real instability worth detecting,
-and it has a shape complex enough to make the detectors' job genuinely meaningful rather
-than trivial.
-
-Gate 0 passes. Moving to Gate 1.
+The change is therefore temporary. The relation between the features and the price moves away from the training data for
+about 14,000 rows and then becomes similar to it again. A detector that only looks for a continuous decrease would not
+be adequate for this data. The results of the project are also given for each part of the stream, because a single mean
+would not show this behaviour.
