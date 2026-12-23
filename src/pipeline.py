@@ -1,12 +1,9 @@
-"""One class, three configurations - static, periodic, and drift-triggered are all the same
-mechanism with different retrain policies, not three separate implementations that could
-quietly drift apart from each other and make the comparison unfair.
+"""Pipeline for the three policies: static, periodic and drift-triggered. They use the same
+code and only differ in the condition for retraining.
 
-Retraining and promotion happen inside a single recent window, never touching data ahead of
-the pipeline's current position in the stream: a candidate model trains on the first 80% of
-the window and only gets promoted if it beats the current model on the held-out last 20% of
-that same window. That holdout is real data the candidate never trained on, but it's still
-data from before "now" in the simulation - nothing here ever looks into the future.
+A new model is trained with the first 80% of a recent window. It replaces the current model
+only if it is better on the last 20% of the same window. No data after the current position
+of the stream is used.
 """
 from __future__ import annotations
 

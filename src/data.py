@@ -1,8 +1,7 @@
-"""ELEC2 (OpenML id 151), loaded and sorted chronologically.
+"""Load ELEC2 (OpenML 151) in chronological order.
 
-A random train/test split would hide the entire point of this project - drift is a property
-of the time ordering, and shuffling erases it. Everything downstream reads from here so the
-same chronological order is used everywhere, not re-derived per script.
+A random division would remove the changes over time. All the scripts read the data from
+this module in order to use the same order.
 """
 from __future__ import annotations
 
@@ -17,8 +16,7 @@ FEATURES = ["nswprice", "nswdemand", "vicprice", "vicdemand", "transfer"]
 
 
 def load() -> pd.DataFrame:
-    """Sorted by (date, period) - the dataset's own real time ordering, not row order,
-    which is not guaranteed to be the same thing."""
+    """Data sorted by (date, period). The order of the rows in the file is not guaranteed."""
     if CACHE.exists():
         return pd.read_parquet(CACHE)
 
@@ -33,7 +31,8 @@ def load() -> pd.DataFrame:
 
 
 def chronological_split(df: pd.DataFrame, train_frac: float = 0.2):
-    """First `train_frac` of the real time-ordered data is training; everything after is
-    the simulated live stream. No shuffling anywhere in this function."""
+    """The first `train_frac` of the data is used for training and the rest is the stream.
+    The rows are not shuffled.
+    """
     n_train = int(len(df) * train_frac)
     return df.iloc[:n_train].reset_index(drop=True), df.iloc[n_train:].reset_index(drop=True)

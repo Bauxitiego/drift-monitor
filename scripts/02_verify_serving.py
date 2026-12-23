@@ -1,9 +1,8 @@
-"""Gate 1: send a real batch of stream requests through the actual FastAPI app (not a
-mock), then check three things directly rather than assume them:
-1. every request got logged, none silently dropped
-2. logged predictions match what the model would say if called directly (the serving path
-   isn't corrupting or misrouting anything)
-3. labels attach to the right request_id, not just "some" request
+"""Send requests from the stream through the FastAPI application and verify three things:
+
+1. Every request is recorded.
+2. The recorded predictions are equal to the ones obtained by calling the model directly.
+3. Each label is added to the correct request_id.
 """
 import json
 import sys
@@ -41,7 +40,7 @@ def main():
             f"served prediction disagrees with direct model call at row {i}"
         request_ids.append(body["request_id"])
 
-    # Label every other request, so the log has a real mix of labelled and unlabelled rows.
+    # Label every second request, so the log has rows with and without a label.
     labelled = {}
     for i, rid in enumerate(request_ids):
         if i % 2 == 0:
@@ -58,7 +57,7 @@ def main():
     assert len(label_records) == len(labelled), \
         f"expected {len(labelled)} label records, found {len(label_records)}"
     assert {r["request_id"] for r in predict_records} == set(request_ids), \
-        "predict records don't match the request_ids actually issued"
+        "predict records do not match the issued request_ids"
     for r in label_records:
         assert r["true_label"] == labelled[r["label_for"]], \
             f"label mismatch for {r['label_for']}"
@@ -67,7 +66,7 @@ def main():
     print(f"{len(labelled)} labels submitted, {len(label_records)} label records logged")
     print("all served predictions match direct model inference")
     print("all labels attached to the correct request_id")
-    print("Gate 1 PASS")
+    print("all checks passed")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,4 @@
-"""Gate 2: PSI and KS have to be right before either gets trusted as the only signal
-watching a live system - checked against known same/different distributions directly,
-not assumed correct because the formula looks standard."""
+"""Tests of PSI and KS with samples from equal and different distributions."""
 from __future__ import annotations
 
 import sys
@@ -36,8 +34,7 @@ def test_psi_elevated_for_different_variance():
 
 
 def test_psi_increases_monotonically_with_shift_magnitude():
-    """A real, meaningful property beyond pass/fail at one threshold: more drift should
-    read out as a bigger number, not just cross a line somewhere."""
+    """PSI should increase with the size of the change."""
     rng = np.random.default_rng(3)
     baseline = rng.normal(0, 1, 5000)
     small_shift = psi(baseline, rng.normal(0.3, 1, 5000))
@@ -62,12 +59,10 @@ def test_ks_flags_real_shift():
 
 
 def test_psi_is_nan_not_zero_for_constant_baseline():
-    """Regression test for a real bug found on ELEC2: vicprice/vicdemand/transfer are
-    exactly constant in the earliest training slice (before that interconnector was
-    active). Quantile binning collapses to nothing, and the naive formula silently
-    returned 0.0 - reading as "confirmed no drift" for a feature going from constant to
-    variable, the worst possible thing PSI could get wrong. Must return NaN, not 0.0, so
-    a caller can't mistake "undefined" for "measured and stable"."""
+    """In ELEC2, vicprice, vicdemand and transfer are constant in the training data. The
+    first version of PSI returned 0.0 for them, which was interpreted as no change. It
+    should return NaN.
+    """
     baseline = np.zeros(500)
     current = np.random.default_rng(6).normal(0, 1, 500)
     result = psi(baseline, current)

@@ -1,6 +1,5 @@
-"""The real result: static vs. periodic vs. drift-triggered, run over the identical
-chronological stream with identical chunk boundaries, so the comparison is direct rather
-than three separately-run experiments that happen to be compared afterward.
+"""Compare the three policies (never retrained, fixed schedule and drift detected) on the
+same stream, with the same blocks of data.
 """
 import copy
 import sys
@@ -28,9 +27,8 @@ def main():
         "drift_triggered": Pipeline(policy="drift_triggered", initial_model=initial_model,
                                      train_baseline=train),
     }
-    # Independent model copies - sharing the same fitted object across pipelines would let
-    # one pipeline's retrain silently mutate what another pipeline thinks its "current
-    # model" is.
+    # Each pipeline has its own copy of the model. With a shared object, retraining one
+    # pipeline would change the model of the others.
     for p in pipelines.values():
         p.model = copy.deepcopy(initial_model)
 

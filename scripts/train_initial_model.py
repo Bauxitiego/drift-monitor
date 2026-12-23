@@ -1,5 +1,6 @@
-"""Train the initial model on the first 20% of the chronological stream, same split Gate 0
-used, and save it where the serving layer expects to find it."""
+"""Train the initial model with the first 20% of the stream, as in 01_confirm_drift.py, and
+save it for the serving application.
+"""
 import sys
 from pathlib import Path
 

@@ -1,12 +1,8 @@
-"""The serving layer standing in for a real production system.
+"""Serving application.
 
-Two endpoints, not one, because real deployments don't get the true label at prediction
-time - it arrives later (a price either does or doesn't move up relative to a moving
-average, and that's only known after the fact). `/predict` logs the request and returns a
-prediction immediately; `/label` attaches the true outcome once it's known. Splitting these
-is what makes the later accuracy-based concept-drift detector (Gate 3) honest: it can only
-ever compute accuracy on requests that have actually been labelled, the same constraint a
-real system has.
+The label of a request is known some time after the prediction, so there are two endpoints.
+`/predict` records the request and returns the prediction, and `/label` adds the outcome
+later. The accuracy can only be calculated with the requests that have a label.
 """
 from __future__ import annotations
 
@@ -95,9 +91,9 @@ def predict(req: PredictRequest) -> PredictResponse:
 
 @app.post("/label")
 def submit_label(req: LabelRequest) -> dict:
-    """Simulated delayed feedback. Appends a new record rather than mutating the original
-    log line - the log is append-only end to end, matching how real event logs work and
-    keeping the write path simple (no seek-and-rewrite race with concurrent predictions)."""
+    """Add the outcome of a request. It is written as a new record and the original line is
+    not modified, which avoids conflicts with predictions made at the same time.
+    """
     _append_log({
         "request_id": req.request_id,
         "timestamp": datetime.now(timezone.utc).isoformat(),

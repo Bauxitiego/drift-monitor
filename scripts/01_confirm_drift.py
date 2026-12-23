@@ -1,6 +1,6 @@
-"""Gate 0: does a fixed, never-retrained model actually degrade over the chronological
-stream? If not, there's no drift here to detect, and the rest of this project has nothing
-real to test against.
+"""Measure the accuracy of a fixed model over the chronological stream.
+
+The rest of the project needs data where this accuracy changes over time.
 """
 import sys
 from pathlib import Path
