@@ -1,0 +1,69 @@
+# Plan of the timing experiment
+
+23 December 2026. This plan was written before running the experiment.
+
+## Question
+
+A drift detector decides when a model is retrained. If the model is retrained the same number of
+times at random moments, is the accuracy lower?
+
+## Data
+
+Nine streams in time order from five sources: electricity prices (ELEC2), weather in Nebraska,
+airline delays, images of the Rialto bridge, and five streams of the insect sensors of Souza et al.
+(2020). The five insect streams come from the same experiment, so they are not independent.
+
+Two synthetic streams are used to verify the method. One has no change, and the other has four
+abrupt changes at known positions.
+
+## Method
+
+The stream is divided into blocks of 100 rows (500 for the airline data). A model is trained at the
+end of every block with the last 1,000 rows, and its predictions are recorded for the rest of the
+stream. With this table, the accuracy of any retraining schedule can be calculated without training
+again. The labels are assumed to be available immediately, which favours the detectors.
+
+Two models are used, a logistic regression and a random forest of 50 trees.
+
+Nine detectors are evaluated. ADWIN, DDM, EDDM, FHDDM, HDDM-A, HDDM-W and Page-Hinkley use the errors
+of the current model. The Kolmogorov-Smirnov test and the PSI compare the last 500 rows of each feature with
+the training data of the current model. An alarm retrains the model at the end of the block and
+restarts the detector. An alarm caused by a decrease of the error is ignored.
+
+## Controls
+
+1. Random timing: the same number of retrainings k at random blocks, 9,999 times.
+2. Shifted timing: the moments of the detector, moved in a circle along the stream. This keeps the
+   distances between them.
+3. Fixed schedule with k retrainings, for 50 starting points.
+4. Best possible schedule with k retrainings, calculated afterwards with dynamic programming.
+5. Never retraining, retraining at every block, the most frequent class and repeating the last label.
+
+## Measures
+
+The main measure is the timing score: (detector - mean of random) / (best possible - mean of random).
+It is 0 for random timing and 1 for the best possible schedule.
+
+A one-sided p-value is the proportion of random schedules with at least the accuracy of the detector.
+In each stream and model, it is corrected with the Holm method for the nine detectors. A corrected
+value below 0.05 is considered evidence that the timing is better than random.
+
+The main analysis uses the default parameters of each detector. Settings with fewer than 3
+retrainings, or where more than half of the blocks have one, are reported but not included in the
+summary, because the timing has little or no freedom there.
+
+## Additional analyses
+
+- Five values of the main parameter of each detector.
+- Training windows of 500 and 2,000 rows.
+- Waiting 500 or 1,000 rows after the alarm before training, since the window at the moment of the
+  alarm contains rows from before the change.
+- Three seeds of the random forest.
+
+## What would change the conclusion
+
+If the detectors do not have a high timing score in the synthetic stream with changes, the
+implementation is not adequate and the results on the other streams are not valid. If the timing score is close to
+zero in most streams, the detectors do not select better moments than random. If it is clearly above
+zero but lower than the one of a fixed schedule, the detectors are useful only when the number of
+retrainings is not known in advance.
