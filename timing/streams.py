@@ -35,8 +35,7 @@ def load(name: str) -> tuple[np.ndarray, np.ndarray]:
     if name == "synthetic_abrupt":
         return _synthetic([4_230, 8_170, 12_340, 16_080])
     if name == "electricity":
-        # The date is not used, because it only increases and later values are never in the
-        # training data.
+        # The date is not used, because the later values are never in the training data.
         d = pd.read_csv(RAW / "electricity.csv")
         return d.drop(columns=["date", "class"]).to_numpy(float), _codes(d["class"])
     if name == "weather":

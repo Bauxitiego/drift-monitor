@@ -26,7 +26,8 @@ def one(seed: int, changing: bool) -> list[dict]:
     changes = [int(c) for c in np.arange(4_000, 20_000, 4_000) + rng.integers(-1_000, 1_000, 4)]
     X, y = streams._synthetic(changes if changing else [], seed=seed + (500 if changing else 0))
     table = build(X, y, 100, 1_000, "logistic", jobs=1)
-    best = schedules.best_possible(table, table.n_blocks - table.first - 1)
+    size = table.n_blocks - table.first
+    best = {g: schedules.best_possible(table, (size - 1) // (g + 1), g) for g in (0, 4, 10, 14)}
     out = []
     for name in detectors.PARAMETERS:
         value = detectors.PARAMETERS[name][0] if changing else SENSITIVE[name]

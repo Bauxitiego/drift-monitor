@@ -85,3 +85,23 @@ retrainings is not known in advance.
 - The literature review found that the comparison with random timing is not new. Baier et al. (2021)
   used it as a baseline, and Winter et al. (2023) in an appendix. This experiment is a replication and
   extension with standard detectors, a full distribution of random schedules and the best possible schedule.
+
+## Changes made after the review of the method
+
+23 December 2026. The code was reviewed separately and implemented again for two streams, with the
+same retraining moments and accuracies in the 12 cases compared. The reviewer had access to some
+results of the weather, electricity and insect streams, so the following changes are not blind.
+
+- KS and PSI need 500 new rows after each training, so they cannot retrain at every block. The random
+  and best possible schedules now have the minimum distance of each detector.
+- A detector that retrains at almost every opportunity has no choice of the moment. The limit of the
+  summary is now half of the maximum number of retrainings that the detector can have, instead of half
+  of the blocks.
+- The alarms of some detectors are grouped, and random schedules are then not an adequate reference.
+  In streams without changes, DDM had 17% of p-values below 0.05. Evidence of better timing now
+  requires a corrected p-value below 0.05 with the random schedules and a p-value below 0.05 with the shifted ones.
+- The wait is also evaluated with windows of 500 and 2,000 rows, with a wait equal to the window.
+- The width of the random interval is given in units of the timing score, because a result that is not
+  significant may only mean that the stream is too short.
+- The results are given for each source and for the two types of detector, based on the error and on
+  the inputs.

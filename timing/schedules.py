@@ -56,17 +56,20 @@ def fixed_masks(size: int, k: int, starts: int = 50) -> np.ndarray:
     return mask
 
 
-def best_possible(table: Table, k_max: int) -> np.ndarray:
-    """Correct rows of the best schedule with exactly k retrainings, for k = 0 ... k_max."""
+def best_possible(table: Table, k_max: int, wait: int = 0) -> np.ndarray:
+    """Correct rows of the best schedule with exactly k retrainings, for k = 0 ... k_max. There are
+    at least `wait` blocks between two retrainings, as in `random_masks`."""
     size = table.n_blocks - table.first
     total = np.concatenate([np.zeros((size, 1)), table.score[:, table.first:].cumsum(axis=1)], axis=1)
     # gain[h, g] = correct rows of model h in the blocks from h to g - 1
     gain = total - total[np.arange(size), np.arange(size)][:, None]
     gain[np.tril_indices(size, 0, size + 1)] = -np.inf
+    step = gain[:, :size].copy()
+    step[np.tril_indices(size, wait, size)] = -np.inf
     best = np.full(size, -np.inf)
     best[0] = 0.0
     out = [best[0] + gain[0, size]]
     for _ in range(k_max):
-        best = (best[:, None] + gain[:, :size]).max(axis=0)
+        best = (best[:, None] + step).max(axis=0)
         out.append((best + gain[:, size]).max())
     return np.array(out)

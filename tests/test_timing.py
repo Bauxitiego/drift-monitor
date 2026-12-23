@@ -54,11 +54,13 @@ def test_correct_rows_when_the_block_is_not_a_multiple_of_8():
 @pytest.mark.parametrize("seed", range(5))
 def test_best_possible_matches_all_the_schedules(seed):
     table = small_table(seed)
-    best = schedules.best_possible(table, 4)
-    for k in range(5):
-        values = [schedules.correct_rows(table, schedules.to_mask(table, list(t)))[0]
-                  for t in itertools.combinations(range(1, 9), k)]
-        assert best[k] == max(values)
+    for wait, k_max in [(0, 4), (1, 4), (2, 2)]:
+        best = schedules.best_possible(table, k_max, wait)
+        for k in range(k_max + 1):
+            values = [schedules.correct_rows(table, schedules.to_mask(table, list(t)))[0]
+                      for t in itertools.combinations(range(1, 9), k)
+                      if all(b - a > wait for a, b in zip((0, *t), t))]
+            assert best[k] == max(values)
 
 
 def test_controls_have_the_same_number_of_retrainings():

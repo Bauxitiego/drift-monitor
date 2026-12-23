@@ -41,6 +41,11 @@ def make_detector(name: str, value: float):
     return drift.PageHinkley(threshold=value, mode="up")
 
 
+def minimum_wait(name: str, block: int, wait: int) -> int:
+    """Blocks without a retraining between two retrainings. KS and PSI need RECENT new rows."""
+    return wait + (-(-RECENT // block) - 1 if name in ("KS", "PSI") else 0)
+
+
 def _error_alarm(detector, name: str, errors: np.ndarray) -> bool:
     for e in errors:
         before = detector.estimation if name == "ADWIN" else 0.0

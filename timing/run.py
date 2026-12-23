@@ -44,7 +44,9 @@ def evaluate(table, X, name, value, window, wait, best, seed=11) -> dict:
     row = {"detector": name, "value": value, "k": k, "accuracy": accuracy, "times": times}
     if k == 0:
         return row
-    c = controls(table, k, seed, wait)
+    gap = detectors.minimum_wait(name, table.block, wait)
+    c = controls(table, k, seed, gap)
+    best = best[gap]
     shifted = schedules.correct_rows(table, schedules.shifted_masks(mask)) / n
     r = c["random"]
     row |= {
@@ -52,10 +54,11 @@ def evaluate(table, X, name, value, window, wait, best, seed=11) -> dict:
         "p_random": (1 + (r >= accuracy).sum()) / (len(r) + 1),
         "shifted_mean": shifted.mean(), "p_shifted": (1 + (shifted >= accuracy).sum()) / (len(shifted) + 1),
         "fixed_mean": c["fixed"].mean(), "fixed_low": c["fixed"].min(), "fixed_high": c["fixed"].max(),
-        "best": best[k] / n, "eligible": size - 1,
+        "best": best[k] / n, "k_max": (size - 1) // (gap + 1),
     }
     room = row["best"] - row["random_mean"]
     row["timing_score"] = (accuracy - row["random_mean"]) / room if room > 0 else None
+    row["random_width"] = (row["random_high"] - row["random_mean"]) / room if room > 0 else None
     row["fixed_score"] = (row["fixed_mean"] - row["random_mean"]) / room if room > 0 else None
     return row
 
@@ -77,7 +80,8 @@ def setting(stream, X, y, model, window, seed, waits, values) -> dict:
     t0 = time.time()
     table = build(X, y, block, window, model, seed)
     size = table.n_blocks - table.first
-    best = schedules.best_possible(table, size - 1)
+    gaps = {detectors.minimum_wait(name, block, w // block) for name in detectors.PARAMETERS for w in waits}
+    best = {g: schedules.best_possible(table, (size - 1) // (g + 1), g) for g in gaps | {0}}
     jobs = [(name, v, w) for name, vs in detectors.PARAMETERS.items() for v in vs[:values] for w in waits]
     out = Parallel(n_jobs=4 if stream == "airlines" else 8, max_nbytes="1M")(
         delayed(evaluate)(table, X, name, v, window, w // block, best) for name, v, w in jobs)
@@ -90,7 +94,7 @@ def setting(stream, X, y, model, window, seed, waits, values) -> dict:
         r = c["random"]
         curve.append({"k": int(k), "random_mean": r.mean(), "random_low": np.quantile(r, 0.025),
                       "random_high": np.quantile(r, 0.975), "fixed_mean": c["fixed"].mean(),
-                      "best": best[k] / schedules.rows(table)})
+                      "best": best[0][k] / schedules.rows(table)})
     print(f"{stream:28} {model:9} window {window} seed {seed}  {time.time() - t0:.0f} s", flush=True)
     return {"stream": stream, "source": streams.SOURCE[stream], "model": model, "window": window,
             "seed": seed, "blocks": size, "block": block, "baselines": baselines(table, y),
@@ -106,9 +110,9 @@ def main() -> None:
         for model in ["logistic", "forest"]:
             out.append(setting(stream, X, y, model, WINDOW, 0, [0, 500, 1_000], 5))
             for window in [500, 2_000]:
-                out.append(setting(stream, X, y, model, window, 0, [0], 1))
+                out.append(setting(stream, X, y, model, window, 0, [0, window], 1))
         for seed in [1, 2]:
-            out.append(setting(stream, X, y, "forest", WINDOW, seed, [0], 1))
+            out.append(setting(stream, X, y, "forest", WINDOW, seed, [0, 1_000], 1))
         (RESULTS / f"{stream}.json").write_text(json.dumps(out, default=float))
 
 
