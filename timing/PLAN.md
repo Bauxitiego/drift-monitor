@@ -67,3 +67,21 @@ implementation is not adequate and the results on the other streams are not vali
 zero in most streams, the detectors do not select better moments than random. If it is clearly above
 zero but lower than the one of a fixed schedule, the detectors are useful only when the number of
 retrainings is not known in advance.
+
+## Changes made before looking at the real streams
+
+23 December 2026, after the results of the two synthetic streams.
+
+- In the synthetic stream with changes, most detectors found the changes, but retraining at the moment of the alarm
+  had a timing score near zero. At that moment, the last 1,000 rows are mostly from before the change.
+  With a wait of 1,000 rows the score was approximately 0.9 for the detectors based on the error. The
+  condition of the plan is therefore met only with the wait. For this reason, both versions are now
+  main analyses, with the same importance: retraining at the alarm, and retraining after waiting for
+  one full window.
+- With a wait, two retrainings cannot be closer than the wait. The random schedules now have the same
+  minimum distance.
+- The method is also applied to 100 synthetic streams without changes and 100 with changes, in order
+  to verify the proportion of false positives.
+- The literature review found that the comparison with random timing is not new. Baier et al. (2021)
+  used it as a baseline, and Winter et al. (2023) in an appendix. This experiment is a replication and
+  extension with standard detectors, a full distribution of random schedules and the best possible schedule.
