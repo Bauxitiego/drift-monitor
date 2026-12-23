@@ -1,57 +1,70 @@
 # drift-monitor
 
-A production-style MLOps pipeline on real streaming data with documented drift: serve a
-model (FastAPI), detect when it's going stale with two different kinds of drift detection,
-automatically retrain when triggered, and only promote the retrained model if it actually
-beats the one it's replacing. Then answer the question the whole pipeline exists to answer.
-See [`SPEC.md`](SPEC.md) for the full honest-novelty statement, and [`notes/`](notes/) for
-what happened at each step, in order.
+The accuracy of a model can change after it is deployed, because the data changes. This project
+implements a pipeline that serves a model with FastAPI, detects changes in the data, retrains the
+model and replaces it only when the new one is more accurate on recent data. The pipeline was then
+used to compare three policies: never retraining, retraining on a fixed schedule, and retraining
+when drift is detected.
 
-## Result, stated plainly
+## Results
 
-**Static (never retrained) beats both retraining strategies.** 0.7079 overall accuracy vs.
-0.6627 (periodic) and 0.6667 (drift-triggered) on [ELEC2](https://www.openml.org/search?type=data&id=151),
-the standard real concept-drift benchmark (Harries, 1999). Not because retraining is
-pointless — segmented by stream third, all three are statistically tied during the actual
-drift event. The gap opens entirely in the recovery period afterward: static *improves* on
-its own earlier accuracy, while both retraining strategies get *worse* than they were during
-the drift they were reacting to. The retrained models adapted to a transient regime and got
-stuck there once the market partially reverted. See
-[`notes/05-results.md`](notes/05-results.md) for the full mechanism, not just the numbers.
+The data is [ELEC2](https://www.openml.org/search?type=data&id=151) (Harries, 1999), 45,312
+half-hourly records of the electricity market in New South Wales. The first 20% of the records
+were used to train the initial model and the rest were processed in time order.
 
-This is not "drift detection doesn't work." The detectors correctly identify real drift when
-it happens (see `notes/03-data-drift-detector.md` and `notes/04-concept-drift-detector.md`).
-The finding is narrower: automatically retraining in response to detected drift helps when
-drift is persistent, and actively hurts when drift is transient or mean-reverting, because a
-model that chases the most recent regime has no way to know when that regime has already
-ended. A real system built on this data would want drift detection to trigger a review, not
-an automatic retrain-and-promote.
+| Policy | Accuracy | Retraining attempts | Models replaced |
+|---|---|---|---|
+| Never retrained | 0.7079 | 0 | 0 |
+| Fixed schedule | 0.6627 | 18 | 9 |
+| Drift detected | 0.6667 | 36 | 17 |
 
-## What this proves, and what it doesn't
+The model that was never retrained had the highest accuracy. In order to understand why, the
+stream was divided into three parts:
 
-PSI, the Kolmogorov-Smirnov test, and ADWIN (Bifet & Gavaldà, 2007, via `river`) are all
-established techniques — nothing novel there. What's here: a genuine working pipeline, not a
-notebook, on real chronological data with a documented, real reason to drift, with two real
-bugs found and fixed by testing against that real data rather than only synthetic cases
-(a degenerate zero-variance feature that made PSI silently report "no drift" for the most
-dramatic drift possible, and a state-reset bug in the concept-drift monitor) — and an honest
-empirical answer to whether the added complexity of automatic drift-triggered retraining
-earns its keep, reported the direction it actually went rather than the direction that would
-make a better story.
+| Part of the stream | Never retrained | Fixed schedule | Drift detected |
+|---|---|---|---|
+| First third | 0.7239 | 0.7239 | 0.7171 |
+| Middle third | 0.6418 | 0.6413 | 0.6492 |
+| Last third | 0.7582 | 0.6230 | 0.6338 |
 
-## Reproduce it
+In the middle third the accuracy of the three policies drops to a similar value. In the last third
+the market returns partially to its earlier behaviour. The retrained models had been fitted to the
+middle period, and their accuracy decreased further. The original model recovered.
+
+## Method
+
+Two types of change are measured. The Population Stability Index (PSI) and the Kolmogorov-Smirnov
+test compare the distribution of the inputs with the training data. ADWIN (Bifet and Gavaldà, 2007),
+from the `river` library, follows the accuracy of the predictions. When retraining starts, a new
+model is trained with the first 80% of the latest 4,000 records and compared with the current one
+on the remaining 20%.
+
+Two errors were found and corrected while testing with ELEC2. Three of the features are constant in
+the training period, and the first implementation of PSI returned 0 for them, the value that means
+no drift. It now returns an undefined value and the Kolmogorov-Smirnov test is used. Also, the
+reset of the ADWIN monitor did not clear its sample counter.
+
+The work done at each step is described in [`notes/`](notes/), and the design in
+[`SPEC.md`](SPEC.md).
+
+## Limitations
+
+The comparison was made with one dataset, one type of model and one window size. In a dataset where
+the change is permanent, retraining could give a better result than the one reported here.
+
+## How to run it
 
 ```bash
 python3.12 -m venv .venv && ./.venv/bin/pip install -r requirements.txt
 
-./.venv/bin/python scripts/01_confirm_drift.py     # confirm real drift exists in ELEC2
+./.venv/bin/python scripts/01_confirm_drift.py     # accuracy over time in ELEC2
 ./.venv/bin/python scripts/train_initial_model.py  # train the initial model
-./.venv/bin/python scripts/02_verify_serving.py    # serving layer, verified end to end
-./.venv/bin/pytest tests/                           # drift-detector correctness tests
-./.venv/bin/python scripts/05_run_comparison.py     # the real result
+./.venv/bin/python scripts/02_verify_serving.py    # test the API
+./.venv/bin/pytest tests/                           # drift detector tests
+./.venv/bin/python scripts/05_run_comparison.py     # compare the three policies
 ```
 
 ## License
 
-Apache 2.0. ELEC2 is a long-standing public benchmark (Harries, 1999); loaded live via the
-`openml` package, not redistributed here.
+Apache 2.0. The ELEC2 dataset is downloaded with the `openml` package and is not included in this
+repository.
