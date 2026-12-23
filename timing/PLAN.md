@@ -88,8 +88,8 @@ retrainings is not known in advance.
 
 ## Changes made after the review of the method
 
-23 December 2026. The code was reviewed separately and implemented again for two streams, with the
-same retraining moments and accuracies in the 12 cases compared. The reviewer had access to some
+23 December 2026. An automated review of the code included a second implementation for two streams, with the
+same retraining moments and accuracies in the 12 cases compared. The review had access to some
 results of the weather, electricity and insect streams, so the following changes are not blind.
 
 - KS and PSI need 500 new rows after each training, so they cannot retrain at every block. The random

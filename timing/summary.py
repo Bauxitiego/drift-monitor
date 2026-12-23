@@ -40,31 +40,64 @@ def main_settings(d: pd.DataFrame) -> pd.DataFrame:
     return m
 
 
+def table(groups) -> pd.DataFrame:
+    return groups.agg(settings=("k", "size"), retrainings=("k", "median"), score=("timing_score", "median"),
+                      evidence=("evidence", "sum"), above_fixed=("above_fixed", "mean"),
+                      fixed_score=("fixed_score", "median"), random_width=("random_width", "median")).round(2)
+
+
+def waiting(real: pd.DataFrame) -> pd.DataFrame:
+    """The same settings with and without the wait, when both are included."""
+    keys = ["place", "type", "stream", "model", "detector"]
+    a, b = (real[real["included"] & (real["wait"] == w)].set_index(keys) for w in (0, 1_000))
+    j = a.join(b, lsuffix="_0", rsuffix="_1", how="inner")
+    j["gain"] = j["accuracy_1"] - j["accuracy_0"]
+    j["score_up"] = j["timing_score_1"] > j["timing_score_0"]
+    j["accuracy_up"] = j["gain"] > 0
+    return j.groupby(level=["place", "type"]).agg(
+        settings=("gain", "size"), score_alarm=("timing_score_0", "median"),
+        score_wait=("timing_score_1", "median"), score_up=("score_up", "mean"),
+        accuracy_up=("accuracy_up", "mean"), accuracy_gain=("gain", "median")).round(3)
+
+
 def main() -> None:
     pd.set_option("display.width", 200, "display.max_rows", 500, "display.max_columns", 30)
     d = load()
     m = main_settings(d)
-    real = m[m["stream"].isin(streams.REAL)]
+    real = m[m["stream"].isin(streams.REAL)].copy()
+    real["above_fixed"] = real["accuracy"] > real["fixed_mean"]
+    real["place"] = np.where(real["source"] == "insects", "insects", "other sources")
     used = real[real["included"]]
-    print("Settings:", real.groupby("wait").size().to_dict(), " included:", used.groupby("wait").size().to_dict())
-    print("\nBy wait")
-    print(used.groupby("wait").agg(settings=("k", "size"), score=("timing_score", "median"),
-                                   above_random=("timing_score", lambda s: (s > 0).mean()),
-                                   evidence=("p_holm", lambda p: (p < 0.05).sum()),
-                                   better_than_fixed=("accuracy", lambda a: (a > used.loc[a.index, "fixed_mean"]).mean()),
-                                   fixed_score=("fixed_score", "median")).round(3))
-    print("\nMedian timing score by source")
-    print(used.pivot_table(index="source", columns="wait", values="timing_score", aggfunc=["median", "size"]).round(2))
-    print("\nMedian timing score by stream")
-    print(used.pivot_table(index=["stream", "model"], columns="wait", values="timing_score", aggfunc=["median", "size"]).round(2))
-    print("\nMedian timing score by detector")
-    print(used.pivot_table(index="detector", columns="wait", values="timing_score", aggfunc=["median", "size"]).round(2))
-    print("\nBaselines")
-    print(real.groupby(["stream", "model"])[["never", "every_block", "last_label", "majority"]].first().round(4))
-    print("\nAll the main settings")
-    cols = ["stream", "model", "detector", "wait", "k", "accuracy", "random_mean", "random_low", "random_high",
-            "fixed_mean", "best", "timing_score", "p_random", "p_holm", "p_shifted"]
-    print(real[cols].sort_values(["stream", "model", "wait", "detector"]).round(4).to_string(index=False))
+    print("Settings by wait:", real.groupby("wait").size().to_dict(),
+          " included:", used.groupby("wait").size().to_dict())
+    print("\nBy type of detector\n", table(used.groupby(["type", "wait"])))
+    print("\nInsects and other sources\n", table(used.groupby(["place", "type", "wait"])))
+    print("\nBy stream\n", table(used.groupby(["stream", "type", "wait"])))
+    print("\nThe same settings with and without the wait\n", waiting(real))
+    print("\nBaselines and highest accuracy of a detector")
+    base = real.groupby(["stream", "model"])[["never", "every_block", "last_label", "majority"]].first()
+    print(base.join(real.groupby(["stream", "model"])["accuracy"].max().rename("best_detector")).round(4))
+
+    other = d[d["included"] & d["stream"].isin(streams.REAL)].copy()
+    other["place"] = np.where(other["source"] == "insects", "insects", "other sources")
+    other["type"] = np.where(other["detector"].isin(["KS", "PSI"]), "inputs", "error")
+    show = dict(values="timing_score", columns="wait", aggfunc=["median", "size"])
+    print("\nOther windows, with a wait equal to the window\n", other[
+        other["default"] & (other["seed"] == 0) & other["wait"].isin([0]) |
+        other["default"] & (other["seed"] == 0) & (other["wait"] == other["window"])
+    ].pivot_table(index=["window", "place", "type"], **show).round(2))
+    print("\nSeeds of the random forest\n", other[
+        other["default"] & (other["window"] == 1_000) & (other["model"] == "forest") & other["wait"].isin([0, 1_000])
+    ].pivot_table(index=["seed", "type"], **show).round(2))
+    print("\nParameters of the detectors\n", other[
+        (other["window"] == 1_000) & (other["seed"] == 0) & other["wait"].isin([0, 1_000])
+    ].pivot_table(index=["place", "detector", "value"], **show).round(2).to_string())
+
+    cols = ["stream", "model", "detector", "wait", "k", "k_max", "included", "accuracy", "random_mean",
+            "random_low", "random_high", "fixed_mean", "best", "timing_score", "p_random", "p_holm", "p_shifted"]
+    out = RESULTS / "main_settings.csv"
+    real[cols].sort_values(["stream", "model", "wait", "detector"]).round(5).to_csv(out, index=False)
+    print(f"\nAll the main settings: {out.name}")
 
 
 if __name__ == "__main__":

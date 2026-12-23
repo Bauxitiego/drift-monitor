@@ -6,6 +6,9 @@ model and replaces it only when the new one is more accurate on recent data. The
 used to compare three policies: never retraining, retraining on a fixed schedule, and retraining
 when drift is detected.
 
+A second experiment, in [`timing/`](timing/), studies whether drift detectors select better moments
+for retraining than random ones.
+
 ## Results
 
 The data is [ELEC2](https://www.openml.org/search?type=data&id=151) (Harries, 1999), 45,312
@@ -18,8 +21,17 @@ were used to train the initial model and the rest were processed in time order.
 | Fixed schedule | 0.6627 | 18 | 9 |
 | Drift detected | 0.6667 | 36 | 17 |
 
-The model that was never retrained had the highest accuracy. In order to understand why, the
-stream was divided into three parts:
+The model that was never retrained had the highest accuracy of the three. However, repeating the last
+label is correct in 85.8% of the same records. The accuracy of the three policies is therefore low for
+this dataset, where consecutive labels are frequently equal.
+
+The policy with drift detection retrained 36 times, which is the maximum number allowed by its minimum
+interval of two blocks. Drift was detected at every opportunity. For this reason, the comparison
+does not evaluate whether the detectors select adequate moments. In practice, it compares two
+fixed schedules with different intervals. The experiment in [`timing/`](timing/) was made to answer that
+question.
+
+In order to study the difference between the policies, the stream was divided into three parts:
 
 | Part of the stream | Never retrained | Fixed schedule | Drift detected |
 |---|---|---|---|

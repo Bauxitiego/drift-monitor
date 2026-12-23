@@ -28,6 +28,15 @@ In the middle part, where the accuracy decreases, the three policies have simila
 last part. There the fixed model improves, and the two policies with retraining have a lower accuracy than in the middle
 part.
 
+## Correction
+
+23 December 2026
+
+Two facts were missing in this note. First, repeating the last label is correct in 85.8% of the same rows, more than the
+three policies. Second, the policy with drift detection retrained at every opportunity: 36 times in 72 blocks, with a
+minimum interval of two blocks. It was equivalent to a fixed schedule with a shorter interval. The results therefore do
+not show whether the detectors select adequate moments. This is studied in [`timing/`](../timing/).
+
 ## Discussion
 
 During the middle part, both policies trained new models with recent data. These models learned a relation between the
